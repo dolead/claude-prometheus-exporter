@@ -29,10 +29,9 @@ Configuration via environment variables or config files:
 ### Environment Variables
 
 ```bash
-export ADMIN_API_KEY="sk-ant-admin-..."
+export APIKEY="sk-ant-admin-..."
 export PROMETHEUS_PORT=9001
 export LOOP_INTERVAL=30
-export LOOP_LOOKBACK=60
 export LOGGING_LEVEL=INFO
 ```
 
@@ -45,14 +44,13 @@ Place a JSON config file at:
 Example config:
 ```json
 {
-  "admin_api_key": "sk-ant-admin-...",
+  "apikey": "sk-ant-admin-...",
   "prometheus": {
     "port": 9001,
     "namespace": "claude"
   },
   "loop": {
-    "interval": 30,
-    "lookback": 60
+    "interval": 30
   },
   "logging": {
     "level": "INFO"
@@ -64,12 +62,13 @@ Example config:
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| `admin_api_key` | Claude Admin API key | Required |
+| `apikey` | Claude Admin API key | Required |
 | `prometheus.port` | Port to expose metrics on | 9001 |
 | `prometheus.namespace` | Prometheus namespace | claude |
 | `loop.interval` | Seconds between collections | 30 |
-| `loop.lookback` | Minutes to look back for usage | 60 |
 | `logging.level` | Log level (DEBUG, INFO, WARNING, ERROR) | INFO |
+
+**Note**: The exporter always fetches data from midnight (UTC) to now on each collection. It uses delta calculation to avoid double-counting, so counters only increment with new usage since the last collection.
 
 ## Usage
 
@@ -79,7 +78,7 @@ poetry run python claude_prometheus.py
 
 Or with custom config:
 ```bash
-export ADMIN_API_KEY="sk-ant-admin-..."
+export APIKEY="sk-ant-admin-..."
 export LOOP_INTERVAL=60
 poetry run python claude_prometheus.py
 ```
@@ -98,16 +97,16 @@ All metrics use the `claude_` namespace prefix (configurable).
 ### Token Metrics
 
 - `claude_tokens_total` (Counter): Total tokens consumed by type
-  - Labels: `type` (input, output, cache_read, cache_creation), `model`
+  - Labels: `type` (input, output, cache_read, cache_creation), `model`, `api_key_id`, `api_key_name`, `owner_email`, `owner_name`
 - `claude_tokens_current` (Gauge): Tokens in current period
-  - Labels: `type`, `model`
+  - Labels: `type`, `model`, `api_key_id`, `api_key_name`, `owner_email`, `owner_name`
 
 ### Request Metrics
 
 - `claude_requests_total` (Counter): Total API requests
-  - Labels: `model`
+  - Labels: `model`, `api_key_id`, `api_key_name`, `owner_email`, `owner_name`
 - `claude_requests_current` (Gauge): Requests in current period
-  - Labels: `model`
+  - Labels: `model`, `api_key_id`, `api_key_name`, `owner_email`, `owner_name`
 
 ### Cost Metrics
 
@@ -150,14 +149,34 @@ scrape_configs:
 sum by (model) (rate(claude_tokens_total[5m]))
 ```
 
+### Total tokens by API key owner
+```promql
+sum by (owner_name, owner_email) (rate(claude_tokens_total[5m]))
+```
+
+### Total tokens by API key
+```promql
+sum by (api_key_id, api_key_name) (rate(claude_tokens_total[5m]))
+```
+
+### Request rate by owner
+```promql
+sum by (owner_name) (rate(claude_requests_total[5m]))
+```
+
+### Top users by token usage
+```promql
+topk(10, sum by (owner_name, owner_email) (claude_tokens_current))
+```
+
+### Top API keys by usage
+```promql
+topk(10, sum by (api_key_name, owner_name) (claude_tokens_current))
+```
+
 ### Current cost by workspace
 ```promql
 sum by (workspace_id) (claude_cost_current_usd)
-```
-
-### Request rate by model
-```promql
-rate(claude_requests_total[5m])
 ```
 
 ## Development

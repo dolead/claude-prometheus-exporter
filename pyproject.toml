@@ -1,5 +1,5 @@
 [project]
-name = "claude-prometheus"
+name = "claude-prometheus-exporter"
 version = "0.1.0"
 description = "Prometheus exporter for Claude API usage and cost metrics"
 author = {name = "François Schmidts", email = "francois@schmidts.fr"}
